@@ -1,0 +1,7 @@
+.gradle/
+build/
+native/target/
+local.properties
+keystore/
+dist/
+.kotlin/

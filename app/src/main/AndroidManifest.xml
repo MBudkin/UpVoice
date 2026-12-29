@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Новые версии приложения и модели, обработка текста через ИИ, который подключил пользователь. Звук никуда не отправляется. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Расшифровка файлов продолжается, когда приложение свёрнуто или экран погас. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Обновление приложения изнутри и ежедневная проверка, в том числе после перезагрузки телефона. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <uses-feature android:name="android.hardware.microphone" android:required="true" />
+
+    <application
+        android:name=".App"
+        android:allowBackup="false"
+        android:enableOnBackInvokedCallback="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.UpVoice"
+        android:usesCleartextTraffic="true"><!-- свой прокси в домашней сети бывает без https -->
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity android:name=".AiActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ModelsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".StyleActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+
+        <activity android:name=".RecordActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".FilesActivity"
+            android:exported="true"
+            android:label="@string/files_name"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.upvoice.files">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="application/ogg" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+        </activity>
+
+        <service android:name=".FilesService" android:exported="false" android:foregroundServiceType="dataSync|mediaProcessing" />
+        <!-- разбор чужих файлов: отдельный процесс без разрешений -->
+        <service android:name=".DecodeService" android:exported="false" android:isolatedProcess="true" />
+
+        <service android:name=".UpdateJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver android:name=".UpdateReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".BubbleService"
+            android:exported="true"
+            android:label="@string/bubble_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/bubble" />
+        </service>
+
+        <service
+            android:name=".VoiceIme"
+            android:exported="true"
+            android:label="@string/ime_name"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/ime" />
+        </service>
+    </application>
+</manifest>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">UpVoice</string>
+    <string name="files_name">UpVoice: в текст</string>
+    <string name="bubble_name">UpVoice: кнопка у клавиатуры</string>
+    <string name="ime_name">UpVoice: голосовая клавиатура</string>
+    <string name="bubble_description">Показывает кнопку микрофона, когда открыта клавиатура, и вставляет надиктованный текст в поле ввода. Для этого сервису нужно видеть, открыта ли клавиатура, и читать текст рядом с курсором, чтобы правильно поставить пробел. Речь распознаётся на телефоне. Текст уходит в сеть, только если вы сами подключили ИИ и нажали кнопку обработки.</string>
+</resources>
