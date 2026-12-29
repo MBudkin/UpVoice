@@ -136,8 +136,8 @@ object Updater {
             if (e != null) Log.w("UpVoice", "update", e)
             tell(when {
                 quiet -> null
-                e != null -> "Не удалось проверить: ${e.message ?: "нет сети"}"
-                r.getOrNull() == null -> "Стоит последняя версия"
+                e != null -> "Не удалось проверить обновление: ${problem(e)}"
+                r.getOrNull() == null -> "Установлена последняя версия"
                 else -> null
             })
         }
@@ -155,7 +155,7 @@ object Updater {
             try {
                 // пока карточка висела, могла выйти версия ещё новее, а прежний файл исчезнуть
                 val r = runCatching(::fetch).getOrNull() ?: known
-                if (r.size !in 1..MAX_BYTES) throw IOException("странный размер файла")
+                if (r.size !in 1..MAX_BYTES) throw IOException("неверный размер файла")
                 installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } } // остатки прошлых попыток
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 params.setAppPackageName(c.packageName)
@@ -190,12 +190,12 @@ object Updater {
                     while (!onMain {
                             if (!Files.busy) {
                                 installing = true
-                                tell("Устанавливаю. Приложение закроется и обновится само.")
+                                tell("Устанавливаю обновление. Приложение закроется, после этого его можно открыть снова.")
                                 open.commit(answer)
                             }
                             installing
                         }) {
-                        tell("Скачано. Установлю, когда закончится расшифровка файлов.")
+                        tell("Обновление скачано. Установка начнётся, когда закончится расшифровка файлов.")
                         Thread.sleep(1000)
                     }
                     main.postDelayed({ if (installing && session == id) finished("Android не ответил. Попробуйте ещё раз.") }, 180_000)
@@ -203,7 +203,7 @@ object Updater {
             } catch (e: Exception) {
                 Log.w("UpVoice", "install", e)
                 if (id != -1) runCatching { installer.abandonSession(id) }
-                finished("Не получилось: ${e.message ?: "нет сети"}")
+                finished("Не удалось обновить: ${problem(e)}")
             }
         }
     }
@@ -222,7 +222,7 @@ object Updater {
     fun answered(c: Context, i: Intent) {
         // отказ по прошлой, уже брошенной попытке нынешнюю не касается
         val id = i.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
-        if (id != session && (session != -1 || working)) return
+        if (id == -1 || id != session && (session != -1 || working)) return
         when (val s = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION") val ask = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return finished("Android не показал окно установки.")
@@ -233,11 +233,11 @@ object Updater {
                 confirmShown = false
                 // экран открыт: он сам покажет окно; иначе зовём обратно уведомлением
                 if (listeners.isEmpty()) notify(c, "Обновление скачано", "Нажмите, чтобы установить")
-                tell("Осталось подтвердить установку.")
+                tell("Обновление скачано. Осталось подтвердить установку.")
             }
             PackageInstaller.STATUS_SUCCESS -> finished(null)
             PackageInstaller.STATUS_FAILURE_ABORTED -> finished("Установка отменена.")
-            PackageInstaller.STATUS_FAILURE_STORAGE -> finished("Не хватает места.")
+            PackageInstaller.STATUS_FAILURE_STORAGE -> finished("На телефоне не хватает места для обновления.")
             else -> {
                 Log.w("UpVoice", "installer $s: ${i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
                 finished("Android не установил обновление (код $s).")
@@ -249,7 +249,7 @@ object Updater {
     fun askConfirm(a: Activity, auto: Boolean) {
         val ask = confirm ?: return
         if (auto && confirmShown) return
-        if (Files.busy) return if (auto) Unit else tell("Сначала дождитесь конца расшифровки файлов.")
+        if (Files.busy) return if (auto) Unit else tell("Сначала дождитесь окончания расшифровки файлов.")
         confirmShown = true
         runCatching { a.startActivity(ask) }.onFailure { Log.w("UpVoice", "confirm", it); finished("Android не показал окно установки. Попробуйте ещё раз.") }
     }
@@ -275,7 +275,7 @@ class UpdateJob : JobService() {
             runCatching {
                 val r = Updater.fetch() ?: return@runCatching
                 if (stopped || !Updater.auto || Prefs.sp.getString("release_told", null) == r.version) return@runCatching
-                if (Updater.notify(this, "Вышла UpVoice ${r.version}", "Нажмите, чтобы посмотреть и обновить")) Prefs.sp.edit().putString("release_told", r.version).apply()
+                if (Updater.notify(this, "Доступна новая версия UpVoice: ${r.version}", "Нажмите, чтобы обновить")) Prefs.sp.edit().putString("release_told", r.version).apply()
             }.onFailure { Log.w("UpVoice", "update job", it) }
             jobFinished(params, false)
         }
@@ -292,7 +292,7 @@ class UpdateJob : JobService() {
 class UpdateReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         when (i.action) {
-            Intent.ACTION_MY_PACKAGE_REPLACED -> Updater.notify(c, "UpVoice обновлён", "Теперь версия ${BuildConfig.VERSION_NAME}")
+            Intent.ACTION_MY_PACKAGE_REPLACED -> Updater.notify(c, "UpVoice обновлён", "Установлена версия ${BuildConfig.VERSION_NAME}")
             STATUS -> Updater.answered(c, i)
         }
     }

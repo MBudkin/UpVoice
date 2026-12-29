@@ -158,11 +158,11 @@ class FilesActivity : Screen() {
         records.removeAllViews()
         records.tag = Files.item?.id
         val all = Records.all().filter { it.id != Files.item?.id }
-        if (all.isNotEmpty()) records.addView(title("Готовые"))
+        if (all.isNotEmpty()) records.addView(title("Готовые расшифровки"))
         for (r in all) records.addView(card().apply {
             addView(label(r.name, 16f, p.text, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.MIDDLE })
             val date = DateUtils.formatDateTime(context, r.id, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH)
-            addView(label(if (r.done) date else "$date, не до конца", 13f, p.dim), top(2))
+            addView(label(if (r.done) date else "$date, расшифрована только часть", 13f, p.dim), top(2))
             addView(label(r.text.take(200).replace('\n', ' '), 14f, p.dim).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }, top(6))
             setOnClickListener { open(r.id) }
         }, top(10))

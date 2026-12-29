@@ -5,8 +5,11 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.UnknownHostException
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
@@ -77,7 +80,7 @@ object ModelStore {
         setRequestProperty("User-Agent", "Mozilla/5.0")
         if (responseCode != 200) {
             disconnect()
-            throw IOException("HTTP $responseCode")
+            throw IOException("сервер ответил ошибкой $responseCode")
         }
     }
 
@@ -86,9 +89,9 @@ object ModelStore {
         val c = open(LISTING)
         val list = try { JSONArray(c.inputStream.reader().readText()) } finally { c.disconnect() }
         val f = (0 until list.length()).map(list::getJSONObject).firstOrNull { it.getString("name") == NAME }
-            ?: throw IOException("$NAME: нет в репозитории")
+            ?: throw IOException("модель не найдена в репозитории")
         val r = Remote(f.getString("sha"), f.getLong("size"), f.getString("download_url"))
-        if (r.size !in 1..MAX_BYTES || !r.url.startsWith("https://")) throw IOException("bad listing")
+        if (r.size !in 1..MAX_BYTES || !r.url.startsWith("https://")) throw IOException("неверное описание модели")
         return r.takeIf { it.sha != currentSha }
     }
 
@@ -123,6 +126,13 @@ object ModelStore {
             out.write(buf, 0, n)
             progress(done.toFloat() / size)
         }
-        if (done != size) throw IOException("скачано не полностью")
+        if (done != size) throw IOException("файл скачан не полностью")
     }
+}
+
+/** Что сказать человеку о неудачной загрузке; системные сообщения приходят на английском. */
+fun problem(e: Throwable): String = when (e) {
+    is UnknownHostException, is ConnectException -> "нет связи с сервером, проверьте интернет"
+    is SocketTimeoutException -> "сервер слишком долго не отвечает"
+    else -> e.message?.takeIf { m -> m.any { it in 'а'..'я' } } ?: "ошибка связи, попробуйте ещё раз"
 }

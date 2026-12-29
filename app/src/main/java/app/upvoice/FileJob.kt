@@ -160,15 +160,15 @@ class FileJob(private val c: Context, private val file: ParcelFileDescriptor, pr
 
     private fun explain(e: Throwable) = when (e) {
         is Failure -> when (e.code) {
-            "format" -> "Формат неизвестен, или файл повреждён."
+            "format" -> "Формат не поддерживается, или файл повреждён."
             "noaudio" -> "В этом файле нет звука."
-            "codec" -> "Звук записан в формате ${e.about}, его приложение не умеет."
-            "silence" -> "Речи в записи не слышно. Проверьте, тот ли выбран язык."
+            "codec" -> "Звук записан в формате ${e.about}, приложение его не поддерживает."
+            "silence" -> "Не удалось распознать речь. Проверьте, правильно ли выбран язык."
             "read" -> "Не удалось прочитать файл."
             else -> "Файл повреждён или записан не до конца."
         }
         is EOFException -> "Файл повреждён или записан не до конца."
-        else -> "Не получилось: ${e.message ?: e.javaClass.simpleName}"
+        else -> "Не удалось расшифровать: ${e.message ?: e.javaClass.simpleName}"
     }
 
     companion object {

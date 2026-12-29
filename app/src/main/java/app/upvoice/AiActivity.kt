@@ -17,7 +17,7 @@ class AiActivity : Screen() {
         super.onCreate(state)
         val col = page()
         col.addView(header("ИИ"))
-        col.addView(label("Исправляет и переписывает надиктованное. Текст уходит на выбранный адрес, только когда вы сами нажимаете кнопку обработки.", 15f, p.dim), top(4))
+        col.addView(label("Исправляет и переписывает надиктованный текст. Он отправляется на выбранный адрес, только когда вы сами нажимаете кнопку обработки.", 15f, p.dim), top(4))
         service = column()
         col.addView(service, top(20))
         col.addView(title("Варианты обработки"), top(32))
@@ -58,7 +58,7 @@ class AiActivity : Screen() {
         service.addView(field(Prefs.ai("url").orEmpty(), now.url, ADDRESS) { val u = Ai.normalizeUrl(it); Prefs.ai("url", u); check(u) }, top(6))
         service.addView(plain, top(6))
         check(Prefs.ai("url").orEmpty())
-        service.addView(label("Пусто: официальный ${now.title}. Для своего прокси впишите его адрес.", 14f, p.dim), top(6))
+        service.addView(label("Оставьте пустым, чтобы подключаться к ${now.title} напрямую. Если у вас свой прокси, впишите его адрес.", 14f, p.dim), top(6))
 
         service.addView(label("Ключ API", 14f, p.dim), top(16))
         service.addView(field(Prefs.ai("key").orEmpty(), if (now == Provider.OPENROUTER) "sk-or-…" else "sk-…", SECRET) {
@@ -75,7 +75,7 @@ class AiActivity : Screen() {
 
         val levels = Effort.options(Prefs.ai("efforts"))
         if (levels.size > 1) {
-            service.addView(label("Размышление", 14f, p.dim), top(16))
+            service.addView(label("Уровень размышления", 14f, p.dim), top(16))
             val flow = FlowLayout(this)
             fun fill() {
                 flow.removeAllViews()
@@ -83,11 +83,11 @@ class AiActivity : Screen() {
             }
             fill()
             service.addView(flow, top(6))
-            service.addView(label("Чем выше, тем дольше ответ и дороже запрос. Для правки текста хватает низкого.", 14f, p.dim), top(6))
+            service.addView(label("Чем выше уровень, тем дольше ответ и дороже запрос. Для правки текста хватает низкого.", 14f, p.dim), top(6))
         }
 
         val result = label("", 15f, p.dim).apply { visibility = View.GONE }
-        service.addView(action("Проверить", { check(result) }), top(20).apply { width = -2 })
+        service.addView(action("Проверить подключение", { check(result) }), top(20).apply { width = -2 })
         service.addView(result, top(10))
     }
 
@@ -105,7 +105,7 @@ class AiActivity : Screen() {
         test = Ai.process(cfg, Styles.standard[0], "ну привет эта праверка связи") { r ->
             test = null
             val s = (System.nanoTime() - from) / 1_000_000 / 1000.0
-            result.text = r.fold({ "Работает, ${"%.1f".format(s)} с. Ответ: $it" }, { it.message })
+            result.text = r.fold({ "Подключение работает, ответ за ${"%.1f".format(s)} с: $it" }, { it.message })
         }
     }
 
@@ -119,7 +119,7 @@ class AiActivity : Screen() {
             styles.addView(c, top(if (styles.childCount == 0) 0 else 10))
         }
         val row = FlowLayout(this)
-        row.addView(action("Добавить свой", { startActivity(Intent(this, StyleActivity::class.java)) }))
+        row.addView(action("Добавить свой вариант", { startActivity(Intent(this, StyleActivity::class.java)) }))
         val changed = Styles.standard.any { s -> Styles.all.none { it.id == s.id && it.label == s.label && it.prompt == s.prompt } }
         if (changed) row.addView(action("Вернуть стандартные", { Styles.restore(); showStyles() }, quiet = true))
         styles.addView(row, top(12))

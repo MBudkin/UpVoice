@@ -98,7 +98,7 @@ object Ai {
         is ConnectException -> "Сервер не отвечает. Проверьте адрес."
         is SocketTimeoutException -> "Модель слишком долго не отвечает."
         is SSLException -> "Не удалось установить защищённое соединение с этим адресом."
-        else -> "Не получилось: ${e.message ?: e.javaClass.simpleName}"
+        else -> "Не удалось обработать: ${e.message ?: e.javaClass.simpleName}"
     }
 
     // ---- запрос ----
@@ -168,7 +168,7 @@ object Ai {
     fun httpError(code: Int, json: JSONObject?): String {
         val about = json?.let(::serverMessage)?.let { "\n$it" }.orEmpty()
         return when (code) {
-            401 -> "Ключ не подошёл."
+            401 -> "Неверный ключ API."
             402 -> "На счёте закончились деньги."
             403 -> "Доступ запрещён.$about"
             404 -> "Модель или адрес не найдены.$about"
@@ -194,13 +194,13 @@ object Ai {
             is JSONArray -> (0 until c.length()).joinToString("") { c.optJSONObject(it)?.optString("text").orEmpty() }
             else -> ""
         }.trim().removePrefix("<text>").removeSuffix("</text>").trim()
-        if (choice?.optString("finish_reason") == "length") throw AiException("Модель не уместила ответ. Выберите другую модель или уровень размышления ниже.")
+        if (choice?.optString("finish_reason") == "length") throw AiException("Ответ модели не поместился целиком. Выберите другую модель или более низкий уровень размышления.")
         if (text.isEmpty()) throw AiException("Модель вернула пустой ответ.")
         return text
     }
 
     fun parseModels(json: JSONObject): List<AiModel> {
-        val data = json.optJSONArray("data") ?: throw AiException("Сервис не отдал список моделей.")
+        val data = json.optJSONArray("data") ?: throw AiException("Сервис не прислал список моделей.")
         return (0 until data.length()).mapNotNull { i ->
             val m = data.optJSONObject(i) ?: return@mapNotNull null
             val id = m.optString("id").ifEmpty { return@mapNotNull null }

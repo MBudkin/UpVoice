@@ -47,7 +47,7 @@ class MainActivity : Screen() {
         col.addView(label("Коснитесь текста в панели, чтобы поправить его: запись встанет на паузу. Кнопка микрофона продолжит с места курсора.", 14f, p.dim), top(8))
 
         col.addView(title("Файлы в текст"), top(28))
-        col.addView(label("Диктофон, голосовые сообщения, видео. Можно и прямо из мессенджера: «Поделиться», затем «UpVoice: в текст».", 15f, p.dim), top(6))
+        col.addView(label("Диктофон, голосовые сообщения, видео. Можно и прямо из мессенджера: «Поделиться», затем «Расшифровать в UpVoice».", 15f, p.dim), top(6))
         col.addView(action("Открыть", { startActivity(Intent(this, FilesActivity::class.java)) }), top(10).apply { width = -2 })
 
         col.addView(title("ИИ"), top(28))
@@ -55,13 +55,13 @@ class MainActivity : Screen() {
         col.addView(ai, top(6))
         col.addView(action("Настроить", { startActivity(Intent(this, AiActivity::class.java)) }), top(10).apply { width = -2 })
 
-        col.addView(title("Язык"), top(28))
+        col.addView(title("Язык распознавания"), top(28))
         langs = LinearLayout(this)
         col.addView(langs, top(10))
         col.addView(label("Язык можно менять и во время записи: уже сказанное распознается заново.", 14f, p.dim), top(8))
 
         col.addView(Switch(this).apply {
-            text = "Вставлять самому, когда я замолчал"
+            text = "Вставлять текст автоматически, когда я замолчу"
             setTextColor(p.text)
             textSize = 16f
             minHeight = dp(48)
@@ -74,7 +74,7 @@ class MainActivity : Screen() {
         col.addView(version, top(6))
         col.addView(action("Проверить обновление", { Updater.check(quiet = false) }, quiet = true), top(10).apply { width = -2 })
         col.addView(Switch(this).apply {
-            text = "Проверять раз в день"
+            text = "Проверять обновления автоматически"
             setTextColor(p.text)
             textSize = 16f
             minHeight = dp(48)
@@ -82,15 +82,15 @@ class MainActivity : Screen() {
             setOnCheckedChangeListener { _, on -> Updater.auto = on }
         }, top(8))
 
-        col.addView(title("Модель"), top(28))
+        col.addView(title("Модель распознавания"), top(28))
         model = label("", 15f, p.dim)
         col.addView(model, top(6))
-        modelButton = action("Проверить модель", ::updateModel)
+        modelButton = action("Проверить обновление модели", ::updateModel)
         col.addView(modelButton, top(10))
-        col.addView(label("tinyasr, лицензия GPL-3.0. В сеть приложение выходит за обновлениями и к ИИ, который вы подключили. Звук остаётся на телефоне.", 14f, p.dim), top(16))
+        col.addView(label("Распознавание: tinyasr, лицензия GPL-3.0. Интернет нужен только для обновлений и для обработки текста через ИИ, если вы его подключили. Записи голоса не покидают телефон.", 14f, p.dim), top(16))
 
         show(scroll(col))
-        showModel("Русский и английский")
+        showModel("Языки: русский и английский")
     }
 
     override fun onResume() {
@@ -119,7 +119,7 @@ class MainActivity : Screen() {
         update.visibility = if (r == null) View.GONE else View.VISIBLE
         if (r == null) return
         update.removeAllViews()
-        update.addView(label("Вышла версия ${r.version}", 18f, p.accent, bold = true))
+        update.addView(label("Доступна версия ${r.version}", 18f, p.accent, bold = true))
         if (r.notes.isNotEmpty()) update.addView(label(r.notes, 15f, p.text), top(6))
         if (status != null) update.addView(label(status, 15f, p.dim), top(10))
         val part = Updater.progress
@@ -134,7 +134,7 @@ class MainActivity : Screen() {
         }
         val may = mayInstall()
         if (!may) update.addView(label("Сначала Android попросит разрешить UpVoice устанавливать приложения. Это нужно один раз.", 14f, p.dim), top(10))
-        update.addView(action(if (may) "Обновить, ${r.size / 1_000_000} МБ" else "Разрешить", {
+        update.addView(action(if (may) "Обновить (${r.size / 1_000_000} МБ)" else "Разрешить", {
             if (mayInstall()) Updater.install(applicationContext, r)
             else startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", packageName, null)))
         }), top(12).apply { width = -2 })
@@ -165,15 +165,15 @@ class MainActivity : Screen() {
         }
         step(
             "Кнопка у клавиатуры",
-            "Микрофон поверх Gboard, переключать ничего не нужно. В списке выберите «UpVoice: кнопка у клавиатуры»." +
+            "Микрофон появится рядом с клавиатурой, переключать её не придётся. В открывшемся списке выберите «UpVoice: кнопка у клавиатуры»." +
                 if (Build.VERSION.SDK_INT >= 33 && !bubble) "\n\nЕсли Android не даёт включить: откройте «О приложении», " +
                     "нажмите ⋮ вверху справа и выберите «Разрешить ограниченные настройки»." else "",
             bubble, "Включить", if (Build.VERSION.SDK_INT >= 33) ::openAppInfo else null,
         ) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         step(
             "Запасной вариант: голосовая клавиатура",
-            "Если не хотите давать доступ к специальным возможностям. Включается кнопкой смены клавиатуры, " +
-                "после вставки сама возвращает Gboard.",
+            "Подойдёт, если вы не хотите давать доступ к специальным возможностям. Открывается кнопкой смены клавиатуры, " +
+                "а после вставки текста сама возвращает обычную клавиатуру.",
             ime, "Включить",
         ) { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
     }
@@ -211,7 +211,7 @@ class MainActivity : Screen() {
     }
 
     private fun updateModel() {
-        if (!updating.compareAndSet(false, true)) return showModel("Обновление уже идёт")
+        if (!updating.compareAndSet(false, true)) return showModel("Модель уже обновляется")
         modelButton.isEnabled = false
         val r = remote
         showModel(if (r == null) "Проверяю…" else "Скачиваю…")
@@ -222,8 +222,8 @@ class MainActivity : Screen() {
                     updating.set(false)
                     ui {
                         remote = found
-                        modelButton.text = if (found == null) "Проверить модель" else "Скачать, ${found.size / 1_000_000} МБ"
-                        ready(if (found == null) "Стоит последняя версия" else "Есть новая версия")
+                        modelButton.text = if (found == null) "Проверить обновление модели" else "Скачать (${found.size / 1_000_000} МБ)"
+                        ready(if (found == null) "Установлена последняя версия" else "Доступна новая версия модели")
                     }
                 } else {
                     var shown = -1
@@ -234,14 +234,14 @@ class MainActivity : Screen() {
                     Engine.install(file, r.sha) { error ->
                         updating.set(false)
                         ui {
-                            if (error == null) { remote = null; modelButton.text = "Проверить модель" }
+                            if (error == null) { remote = null; modelButton.text = "Проверить обновление модели" }
                             ready(if (error == null) "Модель обновлена" else "Новая модель не подошла, осталась прежняя: $error")
                         }
                     }
                 }
             } catch (e: Exception) {
                 updating.set(false)
-                ui { ready("Не получилось: ${e.message ?: "нет сети"}") }
+                ui { ready("Не удалось обновить модель: ${problem(e)}") }
             }
         }
     }

@@ -21,13 +21,13 @@ class RecordActivity : Screen() {
         val col = page()
         col.addView(header("Расшифровка"))
         col.addView(label(r.name, 15f, p.dim).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.MIDDLE }, top(4))
-        if (!r.done) col.addView(label("Расшифровано не до конца.", 15f, p.warn), top(4))
+        if (!r.done) col.addView(label("Расшифрована только часть записи.", 15f, p.warn), top(4))
         val buttons = FlowLayout(this)
         buttons.addView(action("Копировать", { long { copy(text()); toast("Скопировано") } }))
         buttons.addView(action("Отправить", {
             long { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text()), null)) }
         }, quiet = true))
-        buttons.addView(action("В файл .txt", {
+        buttons.addView(action("Сохранить в .txt", {
             startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain")
                 .putExtra(Intent.EXTRA_TITLE, r.name.substringBeforeLast('.') + ".txt"), SAVE)
         }, quiet = true))
@@ -54,7 +54,7 @@ class RecordActivity : Screen() {
         val r = record ?: return
         if (text() == r.text) return
         val new = Record(r.id, r.name, text(), r.done)
-        if (Records.save(new)) record = new else toast("Не удалось сохранить правку, проверьте свободное место")
+        if (Records.save(new)) record = new else toast("Не удалось сохранить изменения, проверьте свободное место")
     }
 
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {

@@ -99,7 +99,7 @@ class BubbleService : AccessibilityService(), VoicePanel.Actions {
     override fun onUnbind(intent: Intent?): Boolean {
         current = null
         main.removeCallbacksAndMessages(null)
-        (waiting ?: panel?.text)?.takeIf { it.isNotEmpty() }?.let { copyInstead(it, "UpVoice отключён, текст скопирован") }
+        (waiting ?: panel?.text)?.takeIf { it.isNotEmpty() }?.let { copyInstead(it, "Кнопка UpVoice отключена, текст скопирован") }
         waiting = null
         closePanel()
         hideBubble()
@@ -406,7 +406,7 @@ class BubbleService : AccessibilityService(), VoicePanel.Actions {
         if (Build.VERSION.SDK_INT < 33 || appEditor() == null) return
         val s = inputMethod?.currentInputConnection?.getSurroundingText(text.length + 40, 0, 0) ?: return
         if (s.text.isEmpty() && text.length > 200) return // очень длинный текст поле может и не отдать
-        if (text.takeLast(8) !in s.text.toString()) copyInstead(text, "Если текст не появился, вставьте его: он скопирован")
+        if (text.takeLast(8) !in s.text.toString()) copyInstead(text, "Если текст не появился, вставьте его вручную: он скопирован")
     }
 
     companion object {

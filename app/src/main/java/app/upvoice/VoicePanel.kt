@@ -556,7 +556,7 @@ fun Context.copy(text: String) = getSystemService(ClipboardManager::class.java)
     .setPrimaryClip(ClipData.newPlainText("UpVoice", text))
 
 /** Вставить некуда (поле закрылось или сменилось): текст не теряется, а остаётся в буфере обмена. */
-fun Context.copyInstead(text: String, why: String = "Поле ввода уже другое, текст скопирован") {
+fun Context.copyInstead(text: String, why: String = "Открыто другое поле ввода. Текст скопирован, его можно вставить вручную") {
     copy(text)
     Toast.makeText(this, why, Toast.LENGTH_LONG).show()
 }

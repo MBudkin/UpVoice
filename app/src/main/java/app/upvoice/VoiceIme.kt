@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 
@@ -23,6 +24,8 @@ class VoiceIme : InputMethodService(), VoicePanel.Actions {
     private var editor = 0
     private var target = 0
     private var field = emptyList<Any?>()
+    /** Уже вернули обычную клавиатуру: система ещё пришлёт прощальные события, второй раз переключать нечего. */
+    private var left = false
     private val main = Handler(Looper.getMainLooper())
 
     override fun onCreateInputView(): View {
@@ -52,6 +55,7 @@ class VoiceIme : InputMethodService(), VoicePanel.Actions {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        left = false
         if (!restarting && panel?.active == false) listen()
     }
 
@@ -62,17 +66,17 @@ class VoiceIme : InputMethodService(), VoicePanel.Actions {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
-        main.post { panel?.finish() } // когда уже ясно, спрятали клавиатуру или открыли другое поле
+        main.post { panel?.takeIf { it.active }?.finish() } // когда уже ясно, спрятали клавиатуру или открыли другое поле
     }
 
     /** Клавиатуру убрали: в следующий раз должна открыться обычная, а не эта. */
     override fun onWindowHidden() {
         super.onWindowHidden()
-        if (panel?.active != true) switchToPreviousInputMethod()
+        if (panel?.active != true) leave()
     }
 
     override fun onDestroy() {
-        panel?.finish() // результат уйдёт в буфер обмена
+        panel?.takeIf { it.active }?.finish() // результат уйдёт в буфер обмена
         super.onDestroy()
     }
 
@@ -85,9 +89,9 @@ class VoiceIme : InputMethodService(), VoicePanel.Actions {
             if (!ok) applicationContext.copyInstead(text)
         }
         when {
-            sameField -> close()
+            sameField -> leave()
             shown -> listen() // за это время открыли другое поле
-            else -> switchToPreviousInputMethod()
+            else -> leave()
         }
     }
 
@@ -101,9 +105,19 @@ class VoiceIme : InputMethodService(), VoicePanel.Actions {
         startActivity(Intent(this, AiActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    override fun close() {
-        if (!switchToPreviousInputMethod() && !switchToNextInputMethod(false)) {
-            getSystemService(InputMethodManager::class.java).showInputMethodPicker()
-        }
+    override fun close() = leave()
+
+    /** Возвращает прежнюю клавиатуру, а если система её не помнит, другую обычную. Списка клавиатур не показывает никогда. */
+    private fun leave() {
+        if (left) return
+        left = true
+        if (switchToPreviousInputMethod()) return
+        val other = usualKeyboard()
+        if (other != null) switchInputMethod(other.id) else requestHideSelf(0)
     }
+
+    /** Gboard, если включён, иначе первая клавиатура, где можно печатать. */
+    fun usualKeyboard(): InputMethodInfo? = getSystemService(InputMethodManager::class.java).enabledInputMethodList
+        .filter { k -> k.packageName != packageName && (0 until k.subtypeCount).any { k.getSubtypeAt(it).mode == "keyboard" } }
+        .let { l -> l.firstOrNull { it.packageName == "com.google.android.inputmethod.latin" } ?: l.firstOrNull() }
 }

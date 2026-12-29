@@ -73,7 +73,7 @@ object Files : FileJob.Listener {
 
     fun add(c: Context, uris: List<Uri>) {
         if (uris.isEmpty()) return
-        error = if (Updater.installing) "Сейчас ставится обновление UpVoice. Отправьте файл ещё раз через минуту." else null
+        error = if (Updater.installing) "Сейчас устанавливается обновление UpVoice. Отправьте файл ещё раз через минуту." else null
         if (Updater.installing) return changed()
         opening += uris.size
         startService(c, uris)
