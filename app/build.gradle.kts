@@ -14,8 +14,8 @@ android {
         applicationId = "app.upvoice"
         minSdk = 28
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.2.2"
+        versionCode = 6
+        versionName = "1.3"
         // git blob sha1 файла assets/asr.bin: по нему видно, изменилась ли модель в репозитории tinyasr
         buildConfigField("String", "MODEL_SHA", "\"b3c9fc7d8f0270eaeae847dfb85d43e81450308f\"")
     }

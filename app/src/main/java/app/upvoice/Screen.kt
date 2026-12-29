@@ -15,6 +15,7 @@ import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 
 /** Общий вид экранов приложения. */
@@ -89,6 +90,15 @@ abstract class Screen : Activity() {
         background = pill(if (on) p.accent else p.card, 24)
         isSelected = on
         setOnClickListener { click() }
+    }
+
+    protected fun toggle(s: String, on: Boolean, change: (Boolean) -> Unit) = Switch(this).apply {
+        text = s
+        setTextColor(p.text)
+        textSize = 16f
+        minHeight = dp(48)
+        isChecked = on
+        setOnCheckedChangeListener { _, now -> change(now) }
     }
 
     protected fun card() = column().apply {

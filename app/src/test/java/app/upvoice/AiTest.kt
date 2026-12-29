@@ -59,5 +59,8 @@ class AiTest {
     @Test fun stylesRoundTrip() {
         val back = Styles.parse(Styles.format(Styles.standard))
         assertEquals(Styles.standard.map { it.label + it.prompt }, back.map { it.label + it.prompt })
+        assertEquals(listOf("english"), back.filter { it.chain }.map { it.id })
+        // список, сохранённый до появления настройки
+        assertTrue(Styles.parse("""[{"id":"english","emoji":"","name":"","prompt":""}]""").single().chain)
     }
 }

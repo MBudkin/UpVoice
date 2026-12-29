@@ -27,6 +27,7 @@ class VoiceIme : InputMethodService(), VoicePanel.Actions {
     /** Уже вернули обычную клавиатуру: система ещё пришлёт прощальные события, второй раз переключать нечего. */
     private var left = false
     private val main = Handler(Looper.getMainLooper())
+    private val leaveLater = Runnable { leave() }
 
     override fun onCreateInputView(): View {
         // при повороте экрана система просит новый вид, а запись должна продолжаться
@@ -35,7 +36,8 @@ class VoiceIme : InputMethodService(), VoicePanel.Actions {
         panel = v
         return FrameLayout(this).apply {
             setBackgroundColor(Palette(context).bg)
-            addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(270)))
+            addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0))
+            v.fit()
             if (Build.VERSION.SDK_INT >= 30) setOnApplyWindowInsetsListener { me, i ->
                 me.setPadding(0, 0, 0, i.getInsets(WindowInsets.Type.systemBars()).bottom)
                 i
@@ -56,6 +58,7 @@ class VoiceIme : InputMethodService(), VoicePanel.Actions {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         left = false
+        main.removeCallbacks(leaveLater)
         if (!restarting && panel?.active == false) listen()
     }
 
@@ -83,19 +86,24 @@ class VoiceIme : InputMethodService(), VoicePanel.Actions {
     override fun insert(text: String) {
         val shown = isInputViewShown
         val sameField = shown && target == editor && !isPasswordType(currentInputEditorInfo?.inputType ?: 0)
+        var inserted = false
         if (text.isNotEmpty()) {
             val ic = currentInputConnection
-            val ok = sameField && ic != null && ic.commitText(fitAfter(ic.getTextBeforeCursor(40, 0), text), 1)
-            if (!ok) applicationContext.copyInstead(text)
+            inserted = sameField && ic != null && ic.commitText(fitAfter(ic.getTextBeforeCursor(40, 0), text), 1)
+            if (!inserted) applicationContext.copyInstead(text)
         }
         when {
+            inserted && !Prefs.keyboardAfter -> {
+                requestHideSelf(0) // обычную вернём, когда спрячемся: см. onWindowHidden
+                main.postDelayed(leaveLater, 700)
+            }
             sameField -> leave()
             shown -> listen() // за это время открыли другое поле
             else -> leave()
         }
     }
 
-    /** Вместо обычной клавиатуры открыта эта, править текст буквами нечем. */
+    /** Вместо обычной клавиатуры открыта эта, поэтому буквы для правки панель показывает свои. */
     override val canType get() = false
 
     override fun type() = Unit

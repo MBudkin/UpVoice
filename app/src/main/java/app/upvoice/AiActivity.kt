@@ -21,7 +21,8 @@ class AiActivity : Screen() {
         service = column()
         col.addView(service, top(20))
         col.addView(title("Варианты обработки"), top(32))
-        col.addView(label("Нажмите, чтобы изменить название или задание. Стандартные тоже можно менять.", 14f, p.dim), top(4))
+        col.addView(label("Нажмите, чтобы изменить название или задание. Стандартные тоже можно менять.\n\nВыбираете разные стили подряд: каждый берёт исходный текст. " +
+            "Выбираете стиль, а потом перевод: переводится уже обработанный текст.", 14f, p.dim), top(4))
         styles = column()
         col.addView(styles, top(12))
         show(scroll(col))
@@ -120,7 +121,7 @@ class AiActivity : Screen() {
         }
         val row = FlowLayout(this)
         row.addView(action("Добавить свой вариант", { startActivity(Intent(this, StyleActivity::class.java)) }))
-        val changed = Styles.standard.any { s -> Styles.all.none { it.id == s.id && it.label == s.label && it.prompt == s.prompt } }
+        val changed = Styles.standard.any { s -> Styles.all.none { it.id == s.id && it.label == s.label && it.prompt == s.prompt && it.chain == s.chain } }
         if (changed) row.addView(action("Вернуть стандартные", { Styles.restore(); showStyles() }, quiet = true))
         styles.addView(row, top(12))
     }

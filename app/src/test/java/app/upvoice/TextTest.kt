@@ -25,6 +25,11 @@ class TextTest {
     @Test fun atTheEnd() = assertEquals(" Пока.", fitBetween("Привет.", "Пока.", ""))
     @Test fun nothingSaid() = assertEquals("", fitBetween("Привет.", "", "Как дела?"))
 
+    @Test fun words() {
+        assertEquals(4 until 7, wordAt("Это раз, два", 5)); assertEquals(4 until 7, wordAt("Это раз, два", 7))
+        assertEquals(0 until 3, wordAt("Это", 0)); assertTrue(wordAt("а  б", 2).isEmpty()); assertTrue(wordAt("", 0).isEmpty())
+    }
+
     @Test fun editsAroundSpeech() {
         val r = LiveRegion(10, 20)
         assertTrue(r.shift(20, 0, 5)); assertEquals(10 to 20, r.start to r.end)

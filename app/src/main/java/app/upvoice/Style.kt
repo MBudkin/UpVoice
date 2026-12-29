@@ -3,8 +3,11 @@ package app.upvoice
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Вариант обработки текста: кнопка в панели и задание для модели. */
-class Style(val id: String, val emoji: String, val name: String, val prompt: String) {
+/**
+ * Вариант обработки текста: кнопка в панели и задание для модели. [chain]: берёт не исходный текст, а уже обработанный;
+ * так переводы переводят то, что получилось после выбора стиля.
+ */
+class Style(val id: String, val emoji: String, val name: String, val prompt: String, val chain: Boolean = false) {
     val label get() = "$emoji  $name"
 }
 
@@ -22,7 +25,7 @@ object Styles {
         Style("friendly", "😊", "Дружески", "Перепиши тепло и просто, как сообщение хорошему знакомому. Исправь ошибки, сохрани смысл и все факты, " +
             "не перебарщивай с восклицаниями и эмодзи."),
         Style("english", "🌍", "На английский", "Переведи на естественный современный английский, сохрани тон. Исправь ослышки, если смысл " +
-            "понятен из контекста."),
+            "понятен из контекста.", chain = true),
     )
 
     var all: List<Style>
@@ -42,10 +45,14 @@ object Styles {
     fun restore() { all = standard + all.filter { s -> standard.none { it.id == s.id } } }
 
     fun format(l: List<Style>) = JSONArray().apply {
-        l.forEach { put(JSONObject().put("id", it.id).put("emoji", it.emoji).put("name", it.name).put("prompt", it.prompt)) }
+        l.forEach { put(JSONObject().put("id", it.id).put("emoji", it.emoji).put("name", it.name).put("prompt", it.prompt).put("chain", it.chain)) }
     }.toString()
 
     fun parse(s: String) = JSONArray(s).let { a ->
-        (0 until a.length()).map(a::getJSONObject).map { Style(it.getString("id"), it.getString("emoji"), it.getString("name"), it.getString("prompt")) }
+        (0 until a.length()).map(a::getJSONObject).map {
+            val id = it.getString("id")
+            Style(id, it.getString("emoji"), it.getString("name"), it.getString("prompt"),
+                it.optBoolean("chain", standard.any { s -> s.id == id && s.chain })) // до версии 1.3 этой настройки не было
+        }
     }
 }

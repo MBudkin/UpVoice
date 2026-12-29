@@ -39,6 +39,16 @@ object Prefs {
         get() = sp.getBoolean("auto_stop", false)
         set(v) = sp.edit().putBoolean("auto_stop", v).apply()
 
+    /** После вставки снова показывать обычную клавиатуру; иначе она остаётся спрятанной до следующего касания поля. */
+    var keyboardAfter: Boolean
+        get() = sp.getBoolean("keyboard_after", true)
+        set(v) = sp.edit().putBoolean("keyboard_after", v).apply()
+
+    /** Размер текста в панели, sp. */
+    var textSize: Int
+        get() = sp.getInt("text_size", 17)
+        set(v) = sp.edit().putInt("text_size", v).apply()
+
     // ---- ИИ: у каждого сервиса свои адрес, ключ и модель ----
 
     var provider: Provider

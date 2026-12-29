@@ -78,6 +78,15 @@ fun fitBetween(before: CharSequence?, text: String, after: CharSequence): String
     return if (after[0].isLetterOrDigit() || after[0] in "([{«\"„“") "$body " else body
 }
 
+/** Границы слова в позиции [at]; пустой диапазон, если там не слово. */
+fun wordAt(s: CharSequence, at: Int): IntRange {
+    var a = at.coerceIn(0, s.length)
+    var b = a
+    while (a > 0 && s[a - 1].isLetterOrDigit()) a--
+    while (b < s.length && s[b].isLetterOrDigit()) b++
+    return a until b
+}
+
 /** Кусок поля, который сейчас переписывает диктовка. Правки человека вокруг него сдвигают границы. */
 class LiveRegion(var start: Int, var end: Int) {
     /** Уже вставляли текст. */

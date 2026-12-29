@@ -343,6 +343,7 @@ class BubbleService : AccessibilityService(), VoicePanel.Actions {
                 insertWhenBack(t, text, SystemClock.uptimeMillis() + 1500)
             }
             !same || !commit(text) -> copyInstead(text)
+            else -> putAway()
         }
     }
 
@@ -361,7 +362,12 @@ class BubbleService : AccessibilityService(), VoicePanel.Actions {
             return
         }
         waiting = null
-        if (!done) copyInstead(text)
+        if (done) putAway() else copyInstead(text)
+    }
+
+    /** Прячет клавиатуру после вставки, если так настроено. «Назад» при открытой клавиатуре только закрывает её. */
+    private fun putAway() {
+        if (!Prefs.keyboardAfter) main.postDelayed({ if (panel == null && findKeyboard() != null) performGlobalAction(GLOBAL_ACTION_BACK) }, 300)
     }
 
     /**

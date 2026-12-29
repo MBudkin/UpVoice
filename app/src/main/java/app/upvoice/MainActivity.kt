@@ -13,7 +13,7 @@ import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.Switch
+import android.widget.ScrollView
 import android.widget.TextView
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
@@ -23,9 +23,12 @@ class MainActivity : Screen() {
     private lateinit var ai: TextView
     private lateinit var steps: LinearLayout
     private lateinit var update: LinearLayout
+    private lateinit var updateHere: LinearLayout
     private lateinit var version: TextView
     private val updates: () -> Unit = ::showUpdate
     private lateinit var langs: LinearLayout
+    private lateinit var sizes: LinearLayout
+    private lateinit var sample: TextView
     private lateinit var model: TextView
     private lateinit var modelButton: TextView
     private var askedMic = false
@@ -60,27 +63,23 @@ class MainActivity : Screen() {
         col.addView(langs, top(10))
         col.addView(label("Язык можно менять и во время записи: уже сказанное распознается заново.", 14f, p.dim), top(8))
 
-        col.addView(Switch(this).apply {
-            text = "Вставлять текст автоматически, когда я замолчу"
-            setTextColor(p.text)
-            textSize = 16f
-            minHeight = dp(48)
-            isChecked = Prefs.autoStop
-            setOnCheckedChangeListener { _, on -> Prefs.autoStop = on }
-        }, top(16))
+        col.addView(title("Диктовка"), top(28))
+        col.addView(toggle("Вставлять текст автоматически, когда я замолчу", Prefs.autoStop) { Prefs.autoStop = it }, top(6))
+        col.addView(toggle("Открывать клавиатуру после вставки текста", Prefs.keyboardAfter) { Prefs.keyboardAfter = it }, top(4))
+        col.addView(label("Если выключить, клавиатура появится, только когда вы сами коснётесь поля ввода.", 14f, p.dim), top(4))
+        col.addView(label("Размер текста в панели", 16f, p.text), top(16))
+        sizes = LinearLayout(this)
+        col.addView(sizes, top(8))
+        sample = label("Так будет выглядеть надиктованный текст.", 17f, p.text)
+        col.addView(sample, top(10))
 
         col.addView(title("Приложение"), top(28))
         version = label("", 15f, p.dim)
         col.addView(version, top(6))
+        updateHere = card()
+        col.addView(updateHere, top(10))
         col.addView(action("Проверить обновление", { Updater.check(quiet = false) }, quiet = true), top(10).apply { width = -2 })
-        col.addView(Switch(this).apply {
-            text = "Проверять обновления автоматически"
-            setTextColor(p.text)
-            textSize = 16f
-            minHeight = dp(48)
-            isChecked = Updater.auto
-            setOnCheckedChangeListener { _, on -> Updater.auto = on }
-        }, top(8))
+        col.addView(toggle("Проверять обновления автоматически", Updater.auto) { Updater.auto = it }, top(8))
 
         col.addView(title("Модель распознавания"), top(28))
         model = label("", 15f, p.dim)
@@ -89,7 +88,10 @@ class MainActivity : Screen() {
         col.addView(modelButton, top(10))
         col.addView(label("Распознавание: tinyasr, лицензия GPL-3.0. Интернет нужен только для обновлений и для обработки текста через ИИ, если вы его подключили. Записи голоса не покидают телефон.", 14f, p.dim), top(16))
 
-        show(scroll(col))
+        val page = scroll(col) as ScrollView
+        // карточка обновления наверху появляется и растёт: то, что сейчас на экране, не должно от этого прыгать
+        steps.addOnLayoutChangeListener { _, _, y, _, _, _, old, _, _ -> if (page.scrollY > old) page.scrollBy(0, y - old) }
+        show(page)
         showModel("Языки: русский и английский")
     }
 
@@ -97,6 +99,7 @@ class MainActivity : Screen() {
         super.onResume()
         showSteps()
         showLangs()
+        showSizes()
         val c = Prefs.aiConfig
         ai.text = if (c.ready) "${c.provider.title}, ${c.model}" else "Исправит ошибки и перепишет текст в нужном стиле. Нужен ключ OpenRouter или OpenAI."
         Updater.listeners += updates
@@ -112,29 +115,36 @@ class MainActivity : Screen() {
 
     // ---- обновление ----
 
+    /** Карточка есть и наверху, чтобы её заметили, и рядом с кнопкой проверки, чтобы ответ был там, где нажали. */
     private fun showUpdate() {
         val r = Updater.found
-        val status = Updater.status
-        version.text = listOfNotNull("Версия ${BuildConfig.VERSION_NAME}", status.takeIf { r == null }).joinToString("\n")
-        update.visibility = if (r == null) View.GONE else View.VISIBLE
+        // всегда две строки: иначе на время проверки всё ниже дёргалось бы
+        version.text = "Версия ${BuildConfig.VERSION_NAME}\n" + (Updater.status ?: if (r != null) "Есть обновление" else "Новые версии появятся здесь")
+        fillUpdate(update, r, Updater.status)
+        fillUpdate(updateHere, r, null)
+        if (r != null && !Updater.working) Updater.askConfirm(this, auto = true)
+    }
+
+    private fun fillUpdate(card: LinearLayout, r: Release?, status: String?) {
+        card.visibility = if (r == null) View.GONE else View.VISIBLE
         if (r == null) return
-        update.removeAllViews()
-        update.addView(label("Доступна версия ${r.version}", 18f, p.accent, bold = true))
-        if (r.notes.isNotEmpty()) update.addView(label(r.notes, 15f, p.text), top(6))
-        if (status != null) update.addView(label(status, 15f, p.dim), top(10))
+        card.removeAllViews()
+        card.addView(label("Доступна версия ${r.version}", 18f, p.accent, bold = true))
+        if (r.notes.isNotEmpty()) card.addView(label(r.notes, 15f, p.text), top(6))
+        if (status != null) card.addView(label(status, 15f, p.dim), top(10))
         val part = Updater.progress
-        if (part != null) update.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        if (part != null) card.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             progressTintList = ColorStateList.valueOf(p.accent)
             progress = (part * 100).toInt()
         }, top(6))
         if (Updater.working) return
         if (Updater.confirm != null) {
-            update.addView(action("Установить", { Updater.askConfirm(this, auto = false) }), top(12).apply { width = -2 })
-            return Updater.askConfirm(this, auto = true)
+            card.addView(action("Установить", { Updater.askConfirm(this, auto = false) }), top(12).apply { width = -2 })
+            return
         }
         val may = mayInstall()
-        if (!may) update.addView(label("Сначала Android попросит разрешить UpVoice устанавливать приложения. Это нужно один раз.", 14f, p.dim), top(10))
-        update.addView(action(if (may) "Обновить (${r.size / 1_000_000} МБ)" else "Разрешить", {
+        if (!may) card.addView(label("Сначала Android попросит разрешить UpVoice устанавливать приложения. Это нужно один раз.", 14f, p.dim), top(10))
+        card.addView(action(if (may) "Обновить (${r.size / 1_000_000} МБ)" else "Разрешить", {
             if (mayInstall()) Updater.install(applicationContext, r)
             else startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", packageName, null)))
         }), top(12).apply { width = -2 })
@@ -202,6 +212,15 @@ class MainActivity : Screen() {
             val v = choice(l.title, l == Prefs.lang) { Prefs.lang = l; showLangs() }
             langs.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply { if (l.ordinal > 0) leftMargin = dp(8) })
         }
+    }
+
+    private fun showSizes() {
+        sizes.removeAllViews()
+        for ((name, size) in listOf("Мелкий" to 15, "Средний" to 17, "Крупный" to 20)) {
+            val v = choice(name, size == Prefs.textSize) { Prefs.textSize = size; showSizes() }
+            sizes.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply { if (sizes.childCount > 0) leftMargin = dp(8) })
+        }
+        sample.textSize = Prefs.textSize.toFloat()
     }
 
     // ---- модель ----

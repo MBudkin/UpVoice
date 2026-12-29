@@ -29,6 +29,11 @@ class StyleActivity : Screen() {
         col.addView(prompt, top(6))
         col.addView(label("Не нужно просить «верни только текст» и «исправь ошибки распознавания»: это модель уже знает.", 14f, p.dim), top(8))
 
+        val chain = toggle("Брать уже обработанный текст", old?.chain == true) {}.apply { id = android.R.id.checkbox }
+        col.addView(chain, top(16))
+        col.addView(label("Включите для перевода: сначала выберите стиль, затем перевод, и переведётся готовый текст. " +
+            "Если выключено, вариант каждый раз берёт исходный текст.", 14f, p.dim), top(4))
+
         val buttons = FlowLayout(this)
         buttons.addView(action("Сохранить", {
             val n = name.text.toString().trim()
@@ -36,7 +41,7 @@ class StyleActivity : Screen() {
             if (n.isEmpty()) name.error = "Нужно название"
             else if (t.isEmpty()) prompt.error = "Напишите задание"
             else {
-                Styles.save(Style(old?.id ?: UUID.randomUUID().toString(), emoji.text.toString().trim().ifEmpty { "🪄" }, n, t))
+                Styles.save(Style(old?.id ?: UUID.randomUUID().toString(), emoji.text.toString().trim().ifEmpty { "🪄" }, n, t, chain.isChecked))
                 finish()
             }
         }))

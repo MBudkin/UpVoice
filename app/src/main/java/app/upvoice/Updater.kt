@@ -236,7 +236,7 @@ object Updater {
                 tell("Обновление скачано. Осталось подтвердить установку.")
             }
             PackageInstaller.STATUS_SUCCESS -> finished(null)
-            PackageInstaller.STATUS_FAILURE_ABORTED -> finished("Установка отменена.")
+            PackageInstaller.STATUS_FAILURE_ABORTED -> finished("Установка не завершена. Если её остановила проверка Google Play Защиты, нажмите «Обновить» ещё раз.")
             PackageInstaller.STATUS_FAILURE_STORAGE -> finished("На телефоне не хватает места для обновления.")
             else -> {
                 Log.w("UpVoice", "installer $s: ${i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
