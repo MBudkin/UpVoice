@@ -61,7 +61,8 @@ class VoicePanel(c: Context, private val actions: Actions) :
     private val chip = TextView(context)
     private val style = TextView(context)
     private val expand = button(R.drawable.ic_more, "Все варианты обработки", null, p.text) { showList(list.visibility != VISIBLE) }
-    private val undoButton = button(R.drawable.ic_undo, "Вернуть прежний текст", p.key, p.text, ::swapUndo)
+    private val undoButton = button(R.drawable.ic_undo, "Вернуть прежний текст", p.key, p.text) { step { history.undo(it) } }
+    private val redoButton = button(R.drawable.ic_undo, "Повторить отменённое", p.key, p.text) { step { history.redo(it) } }
     private val typeButton = button(R.drawable.ic_keyboard, "Править текст клавиатурой", p.key, p.text) { touched() }
     private val mic = button(R.drawable.ic_mic, "", p.accent, p.onAccent) { if (dictation == null) record() else pause() }
     private val done = button(R.drawable.ic_check, "Вставить текст", p.accent, p.onAccent, ::finish)
@@ -75,7 +76,7 @@ class VoicePanel(c: Context, private val actions: Actions) :
     private var follow = true
     /** Поле меняем мы, а не человек. */
     private var ours = false
-    private var undo: String? = null
+    private var history = History()
 
     val text get() = edit.text.toString().trim()
 
@@ -133,6 +134,8 @@ class VoicePanel(c: Context, private val actions: Actions) :
         // подпись занимает сколько нужно, но не вытесняет кнопки справа
         addView(FrameLayout(context).apply { addView(pill, FrameLayout.LayoutParams(-2, -1)) }, LayoutParams(0, -1, 1f))
         addView(undoButton, LayoutParams(dp(48), -1).apply { leftMargin = dp(8) })
+        redoButton.scaleX = -1f // та же стрелка в другую сторону
+        addView(redoButton, LayoutParams(dp(48), -1).apply { leftMargin = dp(8) })
         addView(typeButton, LayoutParams(dp(48), -1).apply { leftMargin = dp(8) })
     }
 
@@ -271,12 +274,11 @@ class VoicePanel(c: Context, private val actions: Actions) :
         render()
     }
 
-    private fun swapUndo() {
-        val back = undo ?: return
+    /** Переходит к другой версии текста: [to] получает нынешний. */
+    private fun step(to: (String) -> String) {
         pause()
         live = null
-        undo = edit.text.toString()
-        setText(back)
+        setText(to(edit.text.toString()))
     }
 
     /** Показывает клавиатуру для правки; окно панели уже может принимать ввод. */
@@ -312,7 +314,9 @@ class VoicePanel(c: Context, private val actions: Actions) :
         val busy = finishing || call != null
         style.text = if (call != null) "Обрабатываю…  Отменить" else Styles.current?.label ?: "✨  Обработать"
         typeButton.visibility = if (actions.canType) VISIBLE else GONE
-        undoButton.visibility = if (undo != null && !busy) VISIBLE else GONE
+        val now = edit.text.toString()
+        undoButton.visibility = if (!busy && history.canUndo(now)) VISIBLE else GONE
+        redoButton.visibility = if (!busy && history.canRedo(now)) VISIBLE else GONE
         enable(expand, !busy)
         enable(style, !finishing)
         enable(mic, !busy)
@@ -381,7 +385,8 @@ class VoicePanel(c: Context, private val actions: Actions) :
         val saved = draft
         draft = null
         if (saved == null) return record()
-        setText(saved)
+        history = saved.second
+        setText(saved.first)
     }
 
     private fun record() {
@@ -426,7 +431,7 @@ class VoicePanel(c: Context, private val actions: Actions) :
         dictation?.cancel()
         call?.cancel()
         call = null
-        undo = null
+        history = History()
         idle()
         showList(false)
         say(null)
@@ -442,8 +447,9 @@ class VoicePanel(c: Context, private val actions: Actions) :
 
     private fun parkNow() {
         val t = text
+        val h = history
         stopNow()
-        draft = t.ifEmpty { null }
+        draft = if (t.isEmpty()) null else t to h
         actions.close()
     }
 
@@ -507,12 +513,12 @@ class VoicePanel(c: Context, private val actions: Actions) :
             say(if (s == null) "Добавьте вариант обработки в UpVoice." else "Сначала подключите ИИ: откройте UpVoice, раздел «ИИ».")
             return actions.settings()
         }
-        val before = edit.text.toString()
-        if (before.isBlank()) return say("Сначала скажите или напишите текст.")
+        val shown = edit.text.toString()
+        if (shown.isBlank()) return say("Сначала скажите или напишите текст.")
         say(null)
-        call = Ai.process(cfg, s, before) { result ->
+        call = Ai.process(cfg, s, history.source(shown)) { result ->
             call = null
-            result.onSuccess { undo = before; setText(it) }.onFailure { say(it.message) }
+            result.onSuccess { history.processed(shown, it); setText(it) }.onFailure { say(it.message) }
             render()
         }
         render()
@@ -528,7 +534,7 @@ class VoicePanel(c: Context, private val actions: Actions) :
     companion object {
         /** По этой метке служба отличает поле панели от поля приложения. */
         const val EDITOR = "app.upvoice.panel"
-        private var draft: String? = null
+        private var draft: Pair<String, History>? = null
     }
 }
 
