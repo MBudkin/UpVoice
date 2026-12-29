@@ -16,12 +16,13 @@ class UpdaterTest {
     }
 
     @Test fun release() {
-        fun json(digest: String, name: String = "UpVoice-1.3.apk") = """{"tag_name":"v1.3","body":"Новое\r\n","assets":[{"name":"notes.txt"},
-            {"name":"$name","size":5,"digest":$digest,"browser_download_url":"https://github.com/a.apk"}]}"""
-        val r = Release.parse(json("\"sha256:ab\""))
-        assertEquals(listOf("1.3", "Новое", "https://github.com/a.apk", 5L, "ab"), listOf(r.version, r.notes, r.url, r.size, r.sha256))
+        fun json(url: String = "https://a/b.apk", sha: String = "a".repeat(64)) =
+            """{"version":"1.3","notes":"Новое\nи ещё","url":"$url","size":5,"sha256":"$sha"}"""
+        val r = Release.parse(json())
+        assertEquals(listOf("1.3", "Новое\nи ещё", "https://a/b.apk", 5L), listOf(r.version, r.notes, r.url, r.size))
         assertEquals(r.toJson(), Release.fromJson(r.toJson()).toJson())
-        assertThrows(Exception::class.java) { Release.parse(json("null")) }
-        assertThrows(Exception::class.java) { Release.parse(json("\"sha256:ab\"", "x.zip")) }
+        assertThrows(Exception::class.java) { Release.parse(json(url = "http://a/b.apk")) }
+        assertThrows(Exception::class.java) { Release.parse(json(sha = "ab")) }
+        assertThrows(Exception::class.java) { Release.parse("{}") }
     }
 }

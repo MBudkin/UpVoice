@@ -27,23 +27,16 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
-/** Выпуск приложения на GitHub. */
+/** Опубликованная версия приложения. */
 class Release(val version: String, val notes: String, val url: String, val size: Long, val sha256: String) {
     fun toJson() = JSONObject().put("version", version).put("notes", notes).put("url", url).put("size", size).put("sha256", sha256).toString()
 
     companion object {
         fun fromJson(s: String) = JSONObject(s).run { Release(getString("version"), getString("notes"), getString("url"), getLong("size"), getString("sha256")) }
 
-        /** Ответ GitHub API releases/latest. */
-        fun parse(s: String): Release {
-            val o = JSONObject(s)
-            val files = o.getJSONArray("assets")
-            val apk = (0 until files.length()).map(files::getJSONObject).firstOrNull { it.getString("name").endsWith(".apk") }
-                ?: throw IOException("в выпуске нет APK")
-            val digest = apk.optString("digest")
-            if (!digest.startsWith("sha256:") || !apk.getString("browser_download_url").startsWith("https://")) throw IOException("неполное описание выпуска")
-            return Release(o.getString("tag_name").removePrefix("v"), o.optString("body").trim(), apk.getString("browser_download_url"),
-                apk.getLong("size"), digest.removePrefix("sha256:"))
+        /** Файл release.json, который публикует tools/release.sh. */
+        fun parse(s: String) = fromJson(s).also {
+            if (!it.url.startsWith("https://") || !Regex("[0-9a-f]{64}").matches(it.sha256)) throw IOException("неверное описание выпуска")
         }
 
         /** 1.10 новее 1.9. */
@@ -60,13 +53,19 @@ class Release(val version: String, val notes: String, val url: String, val size:
 }
 
 /**
- * Обновление приложения изнутри: выпуск берётся с GitHub, ставит его сам Android. Подпись новой версии система сверяет
+ * Обновление приложения изнутри: новая версия лежит в ветке apk репозитория, ставит её сам Android. Подпись новой версии система сверяет
  * с установленной, поэтому чужой APK под видом обновления не встанет.
  */
 object Updater {
-    private const val LATEST = "https://api.github.com/repos/MBudkin/UpVoice/releases/latest"
+    private const val LATEST = "https://raw.githubusercontent.com/MBudkin/UpVoice/apk/release.json"
     private const val MAX_BYTES = 300L shl 20
     private const val JOB = 1
+
+    /** Меняется только в тестах. */
+    internal var load: () -> String = {
+        val c = ModelStore.open(LATEST)
+        try { c.inputStream.reader().readText() } finally { c.disconnect() }
+    }
 
     private val main = Handler(Looper.getMainLooper())
     private val busy = AtomicBoolean()
@@ -118,10 +117,9 @@ object Updater {
         }.onFailure { Log.w("UpVoice", "schedule", it) }
     }
 
-    /** Спрашивает GitHub. Сеть, не главный поток. */
+    /** Спрашивает, какая версия последняя. Сеть, не главный поток. */
     @Synchronized fun fetch(): Release? {
-        val c = ModelStore.open(LATEST)
-        val r = Release.parse(try { c.inputStream.reader().readText() } finally { c.disconnect() })
+        val r = Release.parse(load())
         Prefs.sp.edit().putString("release", r.toJson()).putLong("release_checked", System.currentTimeMillis()).apply()
         return found
     }
@@ -146,7 +144,7 @@ object Updater {
     }
 
     /** Скачивает [r] прямо в установщик Android и запускает установку. */
-    fun install(c: Context, r: Release) {
+    fun install(c: Context, known: Release) {
         if (!busy.compareAndSet(false, true)) return
         confirm = null
         session = -1
@@ -155,6 +153,8 @@ object Updater {
             val installer = c.packageManager.packageInstaller
             var id = -1
             try {
+                // пока карточка висела, могла выйти версия ещё новее, а прежний файл исчезнуть
+                val r = runCatching(::fetch).getOrNull() ?: known
                 if (r.size !in 1..MAX_BYTES) throw IOException("странный размер файла")
                 installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } } // остатки прошлых попыток
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)

@@ -22,4 +22,21 @@ java -jar "$apksigner" verify --print-certs app/build/outputs/apk/release/app-re
 mkdir -p dist
 apk="dist/UpVoice-$version.apk"
 cp app/build/outputs/apk/release/app-release.apk "$apk"
-gh release create "v$version" "$apk" --target main --title "UpVoice $version" --notes "$notes"
+
+# Ветка apk: один коммит без истории, в нём APK и release.json, за которым следит приложение.
+base=https://raw.githubusercontent.com/MBudkin/UpVoice/apk
+json=$(python - "$version" "$notes" "$base/UpVoice-$version.apk" "$apk" <<'P'
+import hashlib, json, sys
+version, notes, url, apk = sys.argv[1:]
+data = open(apk, "rb").read()
+print(json.dumps(dict(version=version, notes=notes, url=url, size=len(data), sha256=hashlib.sha256(data).hexdigest())))
+P
+)
+export GIT_INDEX_FILE="$PWD/.git/release-index"
+trap 'rm -f "$GIT_INDEX_FILE"' EXIT
+git read-tree --empty
+put() { git update-index --add --cacheinfo "100644,$1,$2"; }
+put "$(git hash-object -w --no-filters "$apk")" "UpVoice-$version.apk"
+put "$(printf '%s\n' "$json" | git hash-object -w --stdin)" release.json
+git push -f origin "$(git commit-tree "$(git write-tree)" -m "UpVoice $version"):refs/heads/apk"
+echo "Готово. Приложения увидят версию $version в течение суток, по кнопке минут через пять."
